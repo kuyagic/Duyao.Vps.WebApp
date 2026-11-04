@@ -6,6 +6,18 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
 
+    <PropertyGroup>
+        <!-- 固定的主版本和次版本 -->
+        <VersionMajor>1</VersionMajor>
+        <VersionMinor>$([MSBuild]::Subtract($([System.DateTime]::Now.Year), 2000))</VersionMinor>
+        <!-- 动态生成基于日期的 Build 和 Revision -->
+        <VersionBuild>$([System.DateTime]::Now.ToString("MMdd"))</VersionBuild>
+        <VersionRevision>$([System.DateTime]::Now.ToString("HHmm"))</VersionRevision>
+        <!-- 组装完整版本号 -->
+        <AssemblyVersion>$(VersionMajor).$(VersionMinor).$(VersionBuild).$(VersionRevision)</AssemblyVersion>
+        <FileVersion>$(VersionMajor).$(VersionMinor).$(VersionBuild).$(VersionRevision)</FileVersion>
+        <InformationalVersion>$(VersionMajor).$(VersionMinor).$(VersionBuild).$(VersionRevision)</InformationalVersion>
+    </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.14" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.14" />
@@ -23,9 +35,6 @@
 
   <ItemGroup>
     <Folder Include="Controllers\" />
-    <EmbeddedResource Include="v.html" />
-    <EmbeddedResource Include="_olddata/hls-key/*.json" />
-    <EmbeddedResource Include="_olddata/hls-key/*.key" />
   </ItemGroup>
     <ItemGroup>
         <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="8.0.17" />
@@ -36,8 +45,6 @@
         <PackageReference Include="ModelContextProtocol.AspNetCore" Version="*" />
     </ItemGroup>
     <ItemGroup>
-      <_ContentIncludedByDefault Remove="_olddata\hls-key\lost10_ep1_tmec4395870626_837.json" />
-      <_ContentIncludedByDefault Remove="_olddata\hls-key\lost10_ep2_tmec4395870626_855.json" />
-      <_ContentIncludedByDefault Remove="_olddata\hls-key\lost10_ep3_tmec4395870626_880.json" />
+      <EmbeddedResource Include="Resources\player.html" />
     </ItemGroup>
 </Project>

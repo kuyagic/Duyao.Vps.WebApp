@@ -1,0 +1,26 @@
+{
+    "version_file": "../Duyao.ApiBase/BuildTime.cs",
+    "git_branch": "master",
+    "project": "Duyao.VpnList.csproj",
+    "publish_dir": "~/publish/vpn",
+    "remote_dir": "cf.kra:/opt/docker/app/core.vpn/app/r/",
+    "dotnet": {
+        "framework": "net8.0",
+        "configuration": "Release",
+        "runtime_identifier": "x64",
+        "extra_args": [
+            "-p:PublishSingleFile=true",
+            "-p:PublishSelfContained=false",
+            "-p:TreatWarningsAsErrors=false",
+            "-p:WarningLevel=0"
+        ]
+    },
+    "excludes": [
+        "appsettings.json",
+        "appsettings.*",
+        "*.endpoints.json",
+        "logs/",
+        ".git/"
+    ],
+    "delete_remote": true
+}

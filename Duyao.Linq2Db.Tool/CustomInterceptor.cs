@@ -2,7 +2,7 @@
 using LinqToDB.DataModel;
 using LinqToDB.Schema;
 
-namespace ScApi.Linq2Db.Tool;
+namespace Duyao.Linq2Db.Tool;
 
 public class CustomInterceptor : LinqToDB.Scaffold.ScaffoldInterceptors
 {

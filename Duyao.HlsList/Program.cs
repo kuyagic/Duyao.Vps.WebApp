@@ -33,6 +33,9 @@ try
     
     builder.InitSeriLog(logFilePath);
 
+    // 关闭微软库（EF Core、ASP.NET Core 等）的 info 级别日志，只保留 Warning 及以上
+    builder.Logging.AddFilter("Microsoft", LogLevel.Warning);
+    
     // 获取版本信息
     var version = assembly.GetName().Version;
 

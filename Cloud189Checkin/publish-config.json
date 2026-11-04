@@ -1,0 +1,27 @@
+{
+    "use_rsync": false,
+    "skip_version_file": true,
+    "version_file": "./BuildTime.cs",
+    "git_branch": "master",
+    "project": "Cloud189Checkin.csproj",
+    "publish_dir": "~/publish/cloud189",
+    "remote_dir": "remote:/opt/app/r/",
+    "dotnet": {
+        "framework": "net10.0",
+        "configuration": "Release",
+        "runtime_identifier": "x64",
+        "extra_args": [
+            "-p:PublishAot=true",
+            "-p:TreatWarningsAsErrors=false",
+            "-p:WarningLevel=0"
+        ]
+    },
+    "excludes": [
+        "appsettings.json",
+        "appsettings.*",
+        "*.endpoints.json",
+        "logs/",
+        ".git/"
+    ],
+    "delete_remote": true
+}

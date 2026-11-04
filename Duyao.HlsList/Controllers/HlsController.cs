@@ -25,7 +25,7 @@ public class HlsController : CustomBaseController
     private static string LoadPlayerHtml()
     {
         var asm = typeof(HlsController).Assembly;
-        const string name = "Duyao.HlsList.v.html";
+        const string name = "Duyao.HlsList.Resources.player.html";
         using var stream = asm.GetManifestResourceStream(name);
         if (stream == null)
         {

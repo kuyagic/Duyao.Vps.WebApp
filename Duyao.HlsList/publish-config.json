@@ -1,0 +1,26 @@
+{
+    "version_file": "../Duyao.ApiBase/BuildTime.cs",
+    "git_branch": "master",
+    "project": "Duyao.HlsList.csproj",
+    "publish_dir": "~/publish/hls",
+    "remote_dir": "cf.kra:/opt/docker/app/core.hls/app/r/",
+    "dotnet": {
+        "framework": "net10.0",
+        "configuration": "Release",
+        "runtime_identifier": "x64",
+        "extra_args": [
+            "-p:PublishSingleFile=true",
+            "-p:PublishSelfContained=false",
+            "-p:TreatWarningsAsErrors=false",
+            "-p:WarningLevel=0"
+        ]
+    },
+    "excludes": [
+        "appsettings.json",
+        "appsettings.*",
+        "*.endpoints.json",
+        "logs/",
+        ".git/"
+    ],
+    "delete_remote": true
+}
