@@ -76,7 +76,7 @@ public class PacController : CustomBaseController
         string pac = $$"""
                        'use strict';
 
-                       var autoproxy = 'SOCKS5 {{host}}:{{port}}; DIRECT';
+                       var autoproxy = 'SOCKS5 {{host}}:{{port}};';
                        var direct = 'DIRECT';
 
                        function FindProxyForLocalDirect(url, host) {

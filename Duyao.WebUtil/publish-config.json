@@ -3,11 +3,11 @@
     "git_branch": "master",
     "project": "Duyao.WebUtil.csproj",
     "publish_dir": "~/publish/webutil",
-    "remote_dir": "cf.kra:/opt/docker/app/core.webutil/app/r/",
+    "remote_dir": "kra.ssh.1api.pp.ua:/opt/docker/app/core.webutil/app/r/",
     "dotnet": {
         "framework": "net8.0",
         "configuration": "Release",
-        "runtime_identifier": "x64",
+        "runtime_identifier": "arm64",
         "extra_args": [
             "-p:PublishSingleFile=true",
             "-p:PublishSelfContained=false",

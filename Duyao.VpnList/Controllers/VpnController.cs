@@ -136,7 +136,7 @@ public class VpnController : CustomBaseController
     private async Task<IActionResult> ExecuteQueryAsync(VpnInfoQuery query)
     {
         var page = query.Page <= 0 ? 1 : query.Page;
-        var size = query.Size <= 0 ? 50 : Math.Min(query.Size, 500);
+        var size = query.Size <= 0 ? 50 : Math.Min(query.Size, 99999);
 
         var all = await BuildQueryable(query).ToListAsync();
         var total = all.Count;
@@ -577,6 +577,37 @@ public class VpnController : CustomBaseController
         return Ok(new { ok = true, id = entity.Id, asn_org = entity.AsnOrg });
     }
 
+
+    [HttpPost("check/{ip}")]
+    public async Task<IActionResult> CheckAndSet(string ip)
+    {
+        var entity = await _db.VpnInfos.FirstOrDefaultAsync(v => v.Ip == ip);
+        if (entity == null)
+        {
+            return Ok(
+                new ApiResponse
+                {
+                    Ok = false,
+                    Message = "not found"
+                });
+        }
+
+        try
+        {
+            using var tcp = new TcpClient();
+            await tcp.ConnectAsync(entity.Ip, short.Parse(entity.Port))
+                .WaitAsync(TimeSpan.FromSeconds(3));
+            return Ok(new { ok = true, id = entity.Id, data = "connection successful" });
+        }
+        catch
+        {
+            entity.IsValid = 0;
+            entity.UpdateAt = DateTime.UtcNow;
+            await _db.SaveChangesAsync();
+            return Ok(new { ok = false, id = entity.Id, data = "connection failed" });
+        }
+    }
+    
     [HttpGet("probe/{id}")]
     public async Task<IActionResult> Probe(long id)
     {

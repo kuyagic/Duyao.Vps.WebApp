@@ -1,8 +1,8 @@
 ﻿using Amazon.S3;
 using Amazon.S3.Model;
+using System.Net;
 using Duyao.ApiBase;
 using Duyao.WebUtil.Entity;
-using Duyao.TelegramFile.Entity;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Duyao.WebUtil.Controllers;
@@ -89,6 +89,18 @@ public class S3Controller : CustomBaseController
             });
         }
 
+        if (!string.IsNullOrEmpty(s3Config.PathPrefix)
+            && !resultPath.StartsWith(s3Config.PathPrefix)
+           )
+        {
+            return Ok(new ApiResponse
+            {
+                Ok = false,
+                Message = "Forbidden Path"
+            });
+            
+        }
+
         var config = new AmazonS3Config
         {
             ServiceURL = s3Config.Url,
@@ -133,6 +145,74 @@ public class S3Controller : CustomBaseController
 
         var url = await client.GetPreSignedURLAsync(request);
         _logger.LogInformation(url);
+
+        // Redirect 配置为 0 时走代理流式转发，否则 302 重定向
+        if (s3Config.Redirect == "0")
+        {
+            return await ProxyFileAsync(url);
+        }
+
         return Redirect(url);
+    }
+
+    private static readonly HttpClient ProxyHttpClient = new(new SocketsHttpHandler
+    {
+        UseProxy = false,
+        AllowAutoRedirect = true,
+        AutomaticDecompression = DecompressionMethods.None // 保持原始流，避免解压占用内存
+    })
+    {
+        Timeout = Timeout.InfiniteTimeSpan // 大文件下载可能很久，不设超时，用 RequestAborted 控制取消
+    };
+
+    /// <summary>
+    /// 流式代理 S3 预签名 URL 的文件内容（类似 nodejs fetch 后 pipe），不缓冲整个文件到内存
+    /// </summary>
+    private async Task<IActionResult> ProxyFileAsync(string url)
+    {
+        try
+        {
+            // ResponseHeadersRead: 拿到响应头即返回，body 按需流式读取
+            using var resp = await ProxyHttpClient.GetAsync(url, HttpCompletionOption.ResponseHeadersRead);
+            if (!resp.IsSuccessStatusCode)
+            {
+                return Ok(new ApiResponse
+                {
+                    Ok = false,
+                    Message = "Forbidden"
+                });
+            }
+
+            // 大文件必须分块传输
+            var contentType = resp.Content.Headers.ContentType?.ToString() 
+                              ?? "application/octet-stream";
+            Response.StatusCode = (int)resp.StatusCode;
+            Response.ContentType = contentType;
+
+            if (resp.Content.Headers.ContentLength is { } len)
+            {
+                Response.ContentLength = len;
+            }
+            else if (resp.Headers.TryGetValues("Transfer-Encoding", out _))
+            {
+                Response.Headers["Transfer-Encoding"] = "chunked";
+            }
+
+            if (resp.Content.Headers.ContentRange != null)
+            {
+                Response.Headers["Content-Range"] = resp.Content.Headers.ContentRange.ToString();
+            }
+
+            // 8KB 缓冲区逐块拷贝，内存占用恒定
+            await using var src = await resp.Content.ReadAsStreamAsync();
+            await src.CopyToAsync(Response.Body, 81920, HttpContext.RequestAborted);
+            await Response.Body.FlushAsync(HttpContext.RequestAborted);
+            return new EmptyResult();
+        }
+        catch (OperationCanceledException)
+        {
+            // 客户端中断下载
+            return new EmptyResult();
+        }
     }
 }

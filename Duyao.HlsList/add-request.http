@@ -1,13 +1,14 @@
 
 
 ### 添加数据
-POST https://v.orzes.eu.org/api/add
+POST https://v.duyao.de/api/add
 Content-Type:application/json
 
 {
-    "title":"",
-    "desc":"",
-    "key_data":"",
-    "entry_host":"",
-    "entry_path":""
+  "title": "Lost10 ep9",
+  "desc": "",
+  "key_data": "022be3170488ab43c959d9376a9cb04b",
+  "entry_host": "tlist.orzes.eu.org",
+  "entry_path": "/d/tb/hls_repo/lost10_ep9_tmec4341489280_428/player.m3u8"
 }
+//http://v.orzes.eu.org/player/350535cba7f14adea813ea62940be07d
