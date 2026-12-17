@@ -63,8 +63,11 @@
     grid-template-columns: repeat(12, 1fr);
     gap: 14px 16px;
   }
+  .col-2 { grid-column: span 2; }
   .col-3 { grid-column: span 3; }
+  .col-4 { grid-column: span 4; }
   .col-6 { grid-column: span 6; }
+  .col-8 { grid-column: span 8; }
   /* 一行内 5 个搜索条件（Country×2 / size / page / 有效性）等宽排列 */
   .row-fields {
     grid-column: span 12;
@@ -74,7 +77,7 @@
   }
   .row-fields > .field { flex: 1 1 0; min-width: 0; }
   @media (max-width: 880px) {
-    .col-3, .col-6 { grid-column: span 12; }
+    .col-2, .col-3, .col-4, .col-6, .col-8 { grid-column: span 12; }
     .row-fields { flex-wrap: wrap; }
   }
 
@@ -389,28 +392,37 @@
 
   <form class="panel" id="form" autocomplete="off" onsubmit="return false">
     <div class="grid">
-      <div class="col-3">
+      <div class="col-2">
         <label class="field">
           <span class="lbl">IP 包含</span>
           <input class="input" name="ip_contains" placeholder="例如 1.2.3" />
         </label>
       </div>
-      <div class="col-3">
+      <div class="col-2">
         <label class="field">
           <span class="lbl">HostName 包含</span>
           <input class="input" name="host_name_contains" />
         </label>
       </div>
-      <div class="col-3">
+      <div class="col-2">
         <label class="field">
           <span class="lbl">HostName 不包含</span>
           <input class="input" name="host_name_not_contains" />
         </label>
       </div>
-      <div class="col-3">
+      <div class="col-4">
         <label class="field">
           <span class="lbl">ASN Org 包含 (逗号分隔多值)</span>
           <input class="input" name="asn_org_contains" placeholder="Cloudflare,Google" />
+        </label>
+      </div>
+      <div class="col-2">
+        <label class="field">
+          <span class="lbl">HostName 收藏</span>
+          <select class="select" name="is_hostname_star">
+            <option value="-1" selected>不限</option>
+            <option value="1">收藏</option>
+          </select>
         </label>
       </div>
 
@@ -765,6 +777,7 @@
       asn_org_contains: asnArr.length > 0 ? asnArr : undefined,
       is_valid: parseInt(fd.get('is_valid') || '1', 10),
       is_star: parseInt(fd.get('is_star') || '-1', 10),
+      is_hostname_star: parseInt(fd.get('is_hostname_star') || '-1', 10),
       page: Math.max(1, parseInt(fd.get('page') || '1', 10)),
       size: Math.min(500, Math.max(1, parseInt(fd.get('size') || '50', 10))),
     };
@@ -797,7 +810,15 @@
       } },
     { key: 'ip',       label: 'IP',       raw: v => v.ip ?? '',                                       html: v => `<code>${escapeHtml(v.ip)}</code>` },
     { key: 'port',     label: 'Port',     raw: v => v.port ?? '',                                     html: v => escapeHtml(v.port) },
-    { key: 'hostName', label: 'HostName', raw: v => v.hostName ?? v.host_name ?? '',                  html: v => escapeHtml(v.hostName ?? v.host_name) },
+    { key: 'hostName', label: 'HostName', raw: v => v.hostName ?? v.host_name ?? '',
+      html: v => {
+        const host = escapeHtml(v.hostName ?? v.host_name ?? '');
+        const on = (v.isHostnameStar ?? v.is_hostname_star) == 1;
+        const id = v.id ?? '';
+        const hasHost = !!(v.hostName ?? v.host_name);
+        const label = on ? '取消 hostname 收藏' : '收藏 hostname';
+        return `${host} <button type="button" class="row-icon hostname-star-btn${on ? ' is-starred' : ''}" data-act="toggleHostnameStar" data-row-id="${escapeHtml(String(id))}" data-on="${on ? '1' : '0'}" title="${label}" aria-label="${label}" aria-pressed="${on ? 'true' : 'false'}" ${hasHost ? '' : 'disabled'}>${on ? '★' : '☆'}</button>`;
+      } },
     { key: 'country',  label: 'Country',  raw: v => v.country ?? '',                                  html: v => escapeHtml(v.country) },
     { key: 'asnOrg',   label: 'ASN Org',  raw: v => v.asnOrg ?? v.asn_org ?? '',
       html: v => {
@@ -1059,6 +1080,28 @@
         toast(`查询 ASN Org 失败: ${err.message}`, 'err');
         btn.textContent = orig;
       } finally {
+        btn.disabled = false;
+      }
+    } else if (btn.dataset.act === 'toggleHostnameStar') {
+      if (!id) { toast('该行缺少 ID', 'err'); return; }
+      const wasOn = btn.dataset.on === '1';
+      const next = wasOn ? 0 : 1;
+      btn.disabled = true;
+      try {
+        const r = await fetch(`${bUrl}/favhostname/${encodeURIComponent(id)}/${next}`, { method: 'PUT' });
+        const j = await r.json().catch(() => ({ ok: false }));
+        if (!j.ok) throw new Error(j.message || 'hostname 收藏操作失败');
+        btn.dataset.on = next ? '1' : '0';
+        btn.setAttribute('aria-pressed', next ? 'true' : 'false');
+        btn.title = next ? '取消 hostname 收藏' : '收藏 hostname';
+        btn.setAttribute('aria-label', btn.title);
+        btn.textContent = next ? '★' : '☆';
+        btn.classList.toggle('is-starred', next === 1);
+        const row = lastRows.find(v => String(v.id ?? '') === String(id));
+        if (row) { row.isHostnameStar = next; row.is_hostname_star = next; }
+        toast(next ? `已收藏 hostname (id=${id})` : `已取消 hostname 收藏 (id=${id})`, 'ok');
+      } catch (err) {
+        toast(`hostname 收藏操作失败: ${err.message}`, 'err');
         btn.disabled = false;
       }
     } else if (btn.dataset.act === 'toggleStar') {

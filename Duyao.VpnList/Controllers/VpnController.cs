@@ -123,28 +123,88 @@ public class VpnController : CustomBaseController
         [FromQuery(Name = "country_not_contains")] string? countryNotContains,
         [FromQuery(Name = "is_valid")] int? isValid,
         [FromQuery(Name = "is_star")] int? isStar,
+        [FromQuery(Name = "is_hostname_star")] int? isHostnameStar,
         [FromQuery(Name = "page")] int page = 1,
         [FromQuery(Name = "size")] int size = 50)
     {
         var q = BindFromQuery(ipContains, hostNameContains, hostNameNotContains,
-            asnOrgContains, countryContains, countryNotContains, isValid, isStar);
+            asnOrgContains, countryContains, countryNotContains, isValid, isStar, isHostnameStar);
         q.Page = page;
         q.Size = size;
         return await ExecuteQueryAsync(q);
     }
+
+    /// <summary>
+    /// 查询结果 + hostname 收藏标记：left join vpn_hostname_star 得到 is_hostname_star (0/1)
+    /// 写法：from a in vpn_info  from h in hostnametable.Where(...).DefaultIfEmpty()  select new { ... }
+    /// 说明：EF Core 不能在投影中直接返回实体（左侧 a 由多个列组成），
+    ///       因此这里投影为标量字段，再在内存组装 VpnInfoWithHostnameStar。
+    /// </summary>
+    private IQueryable<HostnameStarRow> QueryWithHostnameStarRaw(VpnInfoQuery query)
+    {
+        var joined =
+            from a in BuildQueryable(query)
+            from h in _db.VpnHostnameStars
+                .Where(x => x.HostName == a.HostName)
+                .DefaultIfEmpty()
+            select new HostnameStarRow
+            {
+                Id = a.Id,
+                Ip = a.Ip,
+                Port = a.Port,
+                HostName = a.HostName,
+                Country = a.Country,
+                AsnOrg = a.AsnOrg,
+                Ext1 = a.Ext1,
+                Ext2 = a.Ext2,
+                CreateAt = a.CreateAt,
+                UpdateAt = a.UpdateAt,
+                IsValid = a.IsValid,
+                IsStar = a.IsStar,
+                IsHostnameStar = h != null ? 1 : 0
+            };
+
+        // is_hostname_star=1 只保留已收藏 hostname 的记录；-1 不过滤
+        if (query.IsHostnameStar == 1)
+            joined = joined.Where(v => v.IsHostnameStar == 1);
+
+        return joined;
+    }
+
+    private static VpnInfoWithHostnameStar ToWithHostnameStar(HostnameStarRow row) => new()
+    {
+        VpnInfo = new VpnInfo
+        {
+            Id = row.Id,
+            Ip = row.Ip,
+            Port = row.Port,
+            HostName = row.HostName,
+            Country = row.Country,
+            AsnOrg = row.AsnOrg,
+            Ext1 = row.Ext1,
+            Ext2 = row.Ext2,
+            CreateAt = row.CreateAt,
+            UpdateAt = row.UpdateAt,
+            IsValid = row.IsValid,
+            IsStar = row.IsStar
+        },
+        IsHostnameStar = row.IsHostnameStar
+    };
 
     private async Task<IActionResult> ExecuteQueryAsync(VpnInfoQuery query)
     {
         var page = query.Page <= 0 ? 1 : query.Page;
         var size = query.Size <= 0 ? 50 : Math.Min(query.Size, 99999);
 
-        var all = await BuildQueryable(query).ToListAsync();
-        var total = all.Count;
+        var rawQuery = QueryWithHostnameStarRaw(query);
+        var total = await rawQuery.CountAsync();
 
-        var list = all
+        var withStar = (await rawQuery
             .OrderByDescending(v => v.UpdateAt)
             .Skip((page - 1) * size)
             .Take(size)
+            .ToListAsync())
+            .Select(ToWithHostnameStar)
             .ToList();
 
         return Ok(new
@@ -153,7 +213,7 @@ public class VpnController : CustomBaseController
             total,
             page,
             size,
-            data = list
+            data = withStar
         });
     }
 
@@ -169,10 +229,11 @@ public class VpnController : CustomBaseController
         [FromQuery(Name = "country_contains")] string? countryContains,
         [FromQuery(Name = "country_not_contains")] string? countryNotContains,
         [FromQuery(Name = "is_valid")] int? isValid,
-        [FromQuery(Name = "is_star")] int? isStar)
+        [FromQuery(Name = "is_star")] int? isStar,
+        [FromQuery(Name = "is_hostname_star")] int? isHostnameStar)
     {
         var q = BindFromQuery(ipContains, hostNameContains, hostNameNotContains,
-            asnOrgContains, countryContains, countryNotContains, isValid, isStar);
+            asnOrgContains, countryContains, countryNotContains, isValid, isStar, isHostnameStar);
 
         var pool = await BuildQueryable(q).ToListAsync();
 
@@ -182,16 +243,19 @@ public class VpnController : CustomBaseController
             {
                 ok = true,
                 total = 0,
-                data = (VpnInfo?)null
+                data = (VpnInfoWithHostnameStar?)null
             });
         }
 
-        var picked = pool[_rng.Next(pool.Count)];
+        var pickedId = pool[_rng.Next(pool.Count)].Id;
+        var pickedWithStar = await QueryWithHostnameStarRaw(new VpnInfoQuery { IsValid = -1 })
+            .Where(v => v.Id == pickedId)
+            .FirstOrDefaultAsync();
         return Ok(new
         {
             ok = true,
             total = pool.Count,
-            data = picked
+            data = pickedWithStar == null ? null : ToWithHostnameStar(pickedWithStar)
         });
     }
 
@@ -292,7 +356,8 @@ public class VpnController : CustomBaseController
         string? countryContains,
         string? countryNotContains,
         int? isValid,
-        int? isStar)
+        int? isStar,
+        int? isHostnameStar = null)
     {
         var q = new VpnInfoQuery
         {
@@ -301,6 +366,7 @@ public class VpnController : CustomBaseController
             HostNameNotContains = hostNameNotContains,
             IsValid = isValid ?? 1,
             IsStar = isStar ?? -1,
+            IsHostnameStar = isHostnameStar ?? -1,
         };
         if (!string.IsNullOrWhiteSpace(asnOrgContains))
         {
@@ -509,6 +575,52 @@ public class VpnController : CustomBaseController
         await _db.SaveChangesAsync();
         _logger.LogInformation($"VpnList setstar id={id} is_star={isStar}");
         return Ok(new { ok = true, id = entity.Id, is_star = entity.IsStar });
+    }
+
+    /// <summary>
+    /// 根据 id 设置该记录的 hostname 是否收藏
+    /// PUT /vpn/favhostname/{id}/{isFav}
+    /// isFav: 1 收藏（把 id 查到的 hostname 插入收藏表）/ 0 取消收藏（从收藏表删除）
+    /// </summary>
+    [HttpPut("favhostname/{id}/{isFav}")]
+    public async Task<IActionResult> SetFavHostName(long id, int isFav)
+    {
+        if (isFav != 0 && isFav != 1)
+            return BadRequest("isFav 只能为 0 或 1");
+
+        var entity = await _db.VpnInfos.AsNoTracking().FirstOrDefaultAsync(v => v.Id == id);
+        if (entity == null) return Ok(new ApiResponse { Ok = false, Message = "not found" });
+
+        if (isFav == 1)
+        {
+            if (string.IsNullOrWhiteSpace(entity.HostName))
+                return Ok(new ApiResponse { Ok = false, Message = "host_name 为空，无法收藏" });
+
+            var exists = await _db.VpnHostnameStars.AnyAsync(h => h.HostName == entity.HostName);
+            if (!exists)
+            {
+                _db.VpnHostnameStars.Add(new VpnHostnameStar
+                {
+                    HostName = entity.HostName,
+                    CreateAt = DateTime.UtcNow
+                });
+                await _db.SaveChangesAsync();
+                _logger.LogInformation($"VpnList favhostname id={id} host_name={entity.HostName} is_fav=1");
+            }
+        }
+        else
+        {
+            if (!string.IsNullOrWhiteSpace(entity.HostName))
+            {
+                var deleted = await _db.VpnHostnameStars
+                    .Where(h => h.HostName == entity.HostName)
+                    .ExecuteDeleteAsync();
+                if (deleted > 0)
+                    _logger.LogInformation($"VpnList favhostname id={id} host_name={entity.HostName} is_fav=0");
+            }
+        }
+
+        return Ok(new { ok = true, id = entity.Id, host_name = entity.HostName, is_hostname_star = isFav });
     }
 
     /// <summary>

@@ -58,6 +58,14 @@ public class VpnInfoQuery
     [JsonProperty("is_star")]
     public int IsStar { get; set; } = -1;
 
+    /// <summary>
+    /// is_hostname_star 过滤：
+    ///  - 默认 -1（不过滤）
+    ///  - 1：只显示 hostname 已收藏
+    /// </summary>
+    [JsonProperty("is_hostname_star")]
+    public int IsHostnameStar { get; set; } = -1;
+
     [JsonProperty("page")]
     public int Page { get; set; } = 1;
 
